@@ -70,7 +70,10 @@ int ONScripter::playSound(const char *filename, int format, bool loop_flag, int 
     if ( !audio_open_flag ) return SOUND_NONE;
 
     long length = script_h.cBR->getFileLength( filename );
-    if (length == 0) return SOUND_NONE;
+    if (length == 0){
+        utils::printError("can't find sound file [%s]\n", filename);
+        return SOUND_NONE;
+    }
     if (!mode_wave_demo_flag &&
         ((skip_mode & SKIP_NORMAL) || ctrl_pressed_status) && (format & SOUND_CHUNK) &&
         ((channel < ONS_MIX_CHANNELS) || (channel == MIX_WAVE_CHANNEL))) {
@@ -102,11 +105,20 @@ int ONScripter::playSound(const char *filename, int format, bool loop_flag, int 
         if (music_info == NULL) {
             utils::printError("can't load music \"%s\": %s\n", filename, Mix_GetError());
         }
-        Mix_VolumeMusic( music_volume );
-        if ( Mix_PlayMusic( music_info, (music_play_loop_flag&&music_loopback_offset==0.0)?-1:0 ) == 0 ){
-            music_buffer = buffer;
-            music_buffer_length = length;
-            return SOUND_MUSIC;
+        else{
+            Mix_VolumeMusic( music_volume );
+            // Use the loop flag supplied by the command. CD tracks use
+            // cd_play_loop_flag, while mp3/bgm commands pass their own
+            // music loop flag through this argument.
+            int loops = (loop_flag && music_loopback_offset == 0.0) ? -1 : 0;
+            if ( Mix_PlayMusic( music_info, loops ) == 0 ){
+                music_buffer = buffer;
+                music_buffer_length = length;
+                return SOUND_MUSIC;
+            }
+            utils::printError("can't play music \"%s\": %s\n", filename, Mix_GetError());
+            Mix_FreeMusic( music_info );
+            music_info = NULL;
         }
         Mix_HookMusicFinished(musicFinishCallback);
     }
@@ -152,6 +164,7 @@ int ONScripter::playSound(const char *filename, int format, bool loop_flag, int 
 
 void ONScripter::playCDAudio()
 {
+#if !defined(PSV)
     if ( cdaudio_flag ){
 #ifdef USE_CDROM
         if ( cdrom_info ){
@@ -161,18 +174,26 @@ void ONScripter::playCDAudio()
         }
 #endif
     }
-    else{
+    else
+#else
+    // Vita has no CD-ROM device. Always use loose CD/track files, even if
+    // an old ons_args file requested --cdaudio.
+#endif
+    {
         char filename[256];
         sprintf( filename, "cd\\track%2.2d.mp3", current_cd_track );
-        int ret = playSound( filename, SOUND_MUSIC, cd_play_loop_flag );
-        if (ret == SOUND_MUSIC) return;
+        int ret = playSound( filename, SOUND_MUSIC|SOUND_CHUNK,
+                             cd_play_loop_flag, MIX_BGM_CHANNEL );
+        if (ret == SOUND_MUSIC || ret == SOUND_CHUNK) return;
 
         sprintf( filename, "cd\\track%2.2d.ogg", current_cd_track );
-        ret = playSound( filename, SOUND_MUSIC, cd_play_loop_flag );
-        if (ret == SOUND_MUSIC) return;
+        ret = playSound( filename, SOUND_MUSIC|SOUND_CHUNK,
+                         cd_play_loop_flag, MIX_BGM_CHANNEL );
+        if (ret == SOUND_MUSIC || ret == SOUND_CHUNK) return;
 
         sprintf( filename, "cd\\track%2.2d.wav", current_cd_track );
-        ret = playSound( filename, SOUND_MUSIC|SOUND_CHUNK, cd_play_loop_flag, MIX_BGM_CHANNEL );
+        playSound( filename, SOUND_MUSIC|SOUND_CHUNK,
+                   cd_play_loop_flag, MIX_BGM_CHANNEL );
     }
 }
 

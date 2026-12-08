@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.07 - 2026-12-08
+
+- Initialize SDL_mixer's OGG, MP3, FLAC, and Opus loaders explicitly on Vita.
+- Make CD-track playback use the command's loop flag and always use loose Vita track files.
+- Fall back from streamed music to chunk playback when a Vita decoder cannot stream a track.
+- Report missing or unsupported sound files in the startup log.
+
 ## 1.06 - 2026-10-27
 
 - Repurposed the Vita L trigger to cycle original text size and three larger dialogue sizes (17, 19, 21, and 23 script pixels).
