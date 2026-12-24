@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.08 - unreleased
+
+- Add three display modes: 4:3 fit (default), original 640x480, and stretched. START changes the mode.
+- Keep the display mode and the text size between launches, in `save/vita.cfg`.
+- Let Circle and touch advance the opening, which the game script plays on a timer.
+- Make Square turn auto mode on and off. Other buttons turn it off and also do their normal job.
+- Fix touch input with SDL2 2.30.11 and later, where the front panel has a different ID.
+- Write saves to a temporary file first, and keep the previous save as `.bak`.
+- Ignore the L2, R2, L3 and R3 buttons of PS TV controllers.
+- Build the VPK with GitHub Actions.
+
 ## 1.07 - 2026-12-08
 
 - Initialize SDL_mixer's OGG, MP3, FLAC, and Opus loaders explicitly on Vita.

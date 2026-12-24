@@ -152,6 +152,8 @@ ONS_Key transJoystickButton(Uint8 button)
 		SDLK_UNKNOWN,/* HOME     */ /* kernel mode only */
 		SDLK_UNKNOWN,/* HOLD     */
 	};
+    // PS TV controllers also report L2, R2, L3 and R3, which have no entry here.
+    if (button >= SDL_arraysize(button_map)) return SDLK_UNKNOWN;
     return button_map[button];
 #elif defined(__PS3__)    
     SDLKey button_map[] = {
@@ -449,7 +451,11 @@ bool ONScripter::mousePressEvent( SDL_MouseButtonEvent *event )
     if ( variable_edit_mode ) return false;
     
     if ( automode_flag ){
+#if defined(PSV)
+        leaveAutomode();
+#else
         automode_flag = false;
+#endif
         return false;
     }
 
@@ -862,23 +868,31 @@ bool ONScripter::keyPressEvent( SDL_KeyboardEvent *event )
             sentence_font.dialogueSizeLevel() >= 0) {
             dialogue_size_level = tsukihime::nextDialogueSize(dialogue_size_level);
             dialogue_size_notice = true;
-            automode_flag = false;
+            if (automode_flag) leaveAutomode();
             skip_mode &= ~(SKIP_NORMAL | SKIP_TO_EOP);
             if (current_page->text_count == 0) {
                 sentence_font.setDialogueSize(dialogue_size_level);
                 sentence_font.clear();
             }
+            saveVitaSettings();
             utils::printInfo("Dialogue size %d/4 selected for next page\n", dialogue_size_level + 1);
             dirty_rect.fill(screen_width, screen_height);
             flush(refreshMode());
         }
         return false;
     }
-#endif
+    if (automode_flag) {
+        if (event->type != SDL_KEYUP) return false;
+        leaveAutomode();
+        // Square only turns auto mode off. Other buttons also do their own job.
+        if (event->keysym.sym == SDLK_a) return false;
+    }
+#else
     if ( automode_flag ){
         automode_flag = false;
         return false;
     }
+#endif
     
     if ( event->type == SDL_KEYUP ){
 #if !defined(WINRT) && (defined(WIN32) || defined(_WIN32))
@@ -1088,8 +1102,11 @@ bool ONScripter::keyPressEvent( SDL_KeyboardEvent *event )
         }
     }
 
-    if ( event_mode & WAIT_INPUT_MODE &&
-         ( autoclick_time == 0 || (event_mode & WAIT_BUTTON_MODE)) ){
+    if ( event_mode & WAIT_INPUT_MODE
+#if !defined(PSV) // on Vita the player can also advance the timed opening
+         && ( autoclick_time == 0 || (event_mode & WAIT_BUTTON_MODE))
+#endif
+         ){
         if (event->keysym.sym == SDLK_RETURN || 
             event->keysym.sym == SDLK_KP_ENTER ||
             event->keysym.sym == SDLK_SPACE ){
@@ -1210,7 +1227,7 @@ SDL_MouseWheelEvent transTouchKey(SDL_TouchFingerEvent &finger) {
     } finger_start;
 
     static Sint32 old_key = 0;
-    SDL_MouseWheelEvent mw;
+    SDL_MouseWheelEvent mw = {};
     if (finger.type == SDL_FINGERDOWN) {
         finger_start.x = finger.x;
         finger_start.y = finger.y;
@@ -1228,6 +1245,26 @@ SDL_MouseWheelEvent transTouchKey(SDL_TouchFingerEvent &finger) {
     mw.y = 0;
     return mw;
 }
+
+#if defined(PSV)
+bool ONScripter::isIgnoredTouch(const SDL_TouchFingerEvent &finger)
+{
+    // The ID of the front panel is 0 or 1, depending on the SDL2 version, but
+    // SDL2 always registers that panel first.
+    return strcmp(touchMode, "use_front_only_touch") == 0 &&
+           finger.touchId != SDL_GetTouchDevice(0);
+}
+
+void ONScripter::leaveAutomode()
+{
+    automode_flag = false;
+    // Stop the countdown for the current page, or the page would still turn.
+    if (event_mode & WAIT_TEXT_MODE) {
+        next_time = -1;
+        event_mode &= ~WAIT_VOICE_MODE;
+    }
+}
+#endif
 
 bool ONScripter::convTouchKey(SDL_TouchFingerEvent &finger) {
     SDL_MouseWheelEvent mw = transTouchKey(finger);
@@ -1261,10 +1298,7 @@ void ONScripter::runEventLoop()
         case SDL_FINGERMOTION:
         {
 #if defined(PSV)
-            if(strcmp(touchMode, "use_front_only_touch")==0)
-            {
-                if(event.ctouchpad.which!=0) break;  // 0 front, 1 back
-            }
+            if (isIgnoredTouch(event.tfinger)) break;
 #endif
             if (!btndown_flag && convTouchKey(event.tfinger)) return;
             tmp_event.motion.x = device_width * event.tfinger.x - (device_width - screen_device_width) / 2;
@@ -1287,10 +1321,7 @@ void ONScripter::runEventLoop()
         case SDL_FINGERDOWN:
         {
 #if defined(PSV)
-            if(strcmp(touchMode, "use_front_only_touch")==0)
-            {
-                if(event.ctouchpad.which!=0) break; 
-            }
+            if (isIgnoredTouch(event.tfinger)) break;
 #endif
             convTouchKey(event.tfinger);
             tmp_event.motion.x = device_width * event.tfinger.x - (device_width - screen_device_width) / 2;
@@ -1318,10 +1349,7 @@ void ONScripter::runEventLoop()
         case SDL_FINGERUP:
         {
 #if defined(PSV)
-            if(strcmp(touchMode, "use_front_only_touch")==0)
-            {
-                if(event.ctouchpad.which!=0) break; 
-            }
+            if (isIgnoredTouch(event.tfinger)) break;
 #endif
             if (num_fingers == 0) break;
             {
@@ -1373,6 +1401,9 @@ void ONScripter::runEventLoop()
             break;
 #endif
           case SDL_JOYBUTTONDOWN:
+#if defined(PSV)
+            if (event.jbutton.button == 11) break; // START acts on release
+#endif
             event.key.type = SDL_KEYDOWN;
             event.key.keysym.sym = transJoystickButton(event.jbutton.button);
             if(event.key.keysym.sym == SDLK_UNKNOWN)
@@ -1387,6 +1418,12 @@ void ONScripter::runEventLoop()
             break;
 
           case SDL_JOYBUTTONUP:
+#if defined(PSV)
+            if (event.jbutton.button == 11) { // START
+                cycleDisplayMode();
+                break;
+            }
+#endif
             event.key.type = SDL_KEYUP;
             event.key.keysym.sym = transJoystickButton(event.jbutton.button);
             if(event.key.keysym.sym == SDLK_UNKNOWN)

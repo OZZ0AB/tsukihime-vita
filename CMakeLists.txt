@@ -17,11 +17,11 @@ include("${VITASDK}/share/vita.cmake" REQUIRED)
 
 # `onsjh` is the native ONScripter-JH interpreter. Its Vita entry point is
 # configured to load user-provided data from ux0:data/tsukihime/game.
+set(TSUKIHIME_VERSION "01.08")
 add_subdirectory(engine/src/onsjh)
 
 set(TSUKIHIME_APP_NAME "Tsukihime")
 set(TSUKIHIME_TITLE_ID "TSUKI0001")
-set(TSUKIHIME_VERSION "01.07")
 set(TSUKIHIME_VPK "${CMAKE_BINARY_DIR}/TsukihimeVita.vpk")
 
 # VitaSDK's macro changed the custom-target name in CMake 3.20.

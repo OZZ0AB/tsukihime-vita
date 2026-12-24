@@ -96,8 +96,8 @@ void vitaStartupInit()
     SDL_LogSetOutputFunction(sdlLog, NULL);
     SDL_LogSetAllPriority(SDL_LOG_PRIORITY_INFO);
     screen_active = psvDebugScreenInit() >= 0;
-    if (screen_active) psvDebugScreenPrintf("Tsukihime Vita 01.04\n\nStarting native runtime...\n\n");
-    vitaStartupStage("Tsukihime Vita 01.04: main reached (128 MiB SDK heap)");
+    if (screen_active) psvDebugScreenPrintf("Tsukihime Vita " TSUKIHIME_VERSION "\n\nStarting native runtime...\n\n");
+    vitaStartupStage("Tsukihime Vita " TSUKIHIME_VERSION ": main reached (128 MiB SDK heap)");
     vitaStartupStage(log_notice);
     char message[160];
     std::snprintf(message, sizeof(message), "mkdir results: ux0:data=0x%08X, tsukihime=0x%08X",

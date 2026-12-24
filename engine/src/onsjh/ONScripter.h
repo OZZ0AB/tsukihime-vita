@@ -795,6 +795,15 @@ private:
     bool new_line_skip_flag;
     int  text_speed_no;
     int dialogue_size_level;
+#if defined(PSV)
+    int vita_display_mode;
+    void loadVitaSettings();
+    void saveVitaSettings();
+    void applyDisplayMode();
+    void cycleDisplayMode();
+    void leaveAutomode();
+    bool isIgnoredTouch(const SDL_TouchFingerEvent &finger);
+#endif
     bool dialogue_size_notice;
     void drawDialogueSizeNotice(SDL_Surface *surface, const SDL_Rect &clip);
     bool is_kinsoku;

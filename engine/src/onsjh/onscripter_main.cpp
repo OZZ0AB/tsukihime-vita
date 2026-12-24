@@ -332,7 +332,6 @@ int main(int argc, char *argv[])
     char *_argv[] = 
     {
         (char *)"app0:eboot.bin",
-        (char *)"--fullscreen",
         (char *)"--fontcache",
         (char *)"--enc:sjis",
         (char *)"--root",

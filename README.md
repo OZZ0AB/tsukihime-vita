@@ -49,17 +49,23 @@ To upgrade, install the new VPK over the existing bubble. The title ID remains `
 | Circle | Advance text or confirm a selection |
 | Cross, held | Fast-forward |
 | Triangle | Open the in-game menu or leave backlog |
-| Square | Enable auto mode |
+| Square | Turn auto mode on or off |
 | L | Cycle original text size and three larger sizes (v1.06) |
 | R | Enable skip |
 | Select | Cycle text speed |
-| Start | Advance text |
+| Start | Change the display mode: 4:3, original size, stretched |
 | D-pad or left stick | Navigate selections and backlog |
 | Front touchscreen | Select or advance |
 
 These are the engine's default Vita mappings. To save, open the in-game menu, select **Create a save game (Save)**, select a slot, then choose **Yes**.
 
+### The opening
+
+On the first launch, the game plays an opening that takes about two to three minutes. The game script advances its text on a timer. During this scene, Triangle does not open the menu, so you cannot save. Press Circle to advance faster, or hold Cross to fast-forward. Normal controls start after the opening.
+
 ## Saves and settings
+
+The display mode and text size are stored in `ux0:data/tsukihime/save/vita.cfg`. When the port replaces a save, it keeps the previous one as `saveN.dat.bak`.
 
 Save slots are stored at `ux0:data/tsukihime/save/save1.dat` through `save20.dat`. Back up the whole `ux0:data/tsukihime/` directory before moving installations between memory cards.
 
@@ -69,7 +75,7 @@ The save and load menus use English text and ASCII digits compatible with the su
 
 Version 1.05 wraps ordinary single-byte English dialogue at spaces so words that fit on a line move intact to the next line. Scripted line breaks and page changes remain in effect. Words longer than an entire line still wrap by character. Automatic word breaks are retained in backlog and saved-page text.
 
-Version 1.06 adds an L-trigger cycle: original, larger, large, largest, then original. The three larger dialogue sizes are approximately 12%, 24%, and 35% above the original. The bottom-margin notice confirms the selection; it takes effect on the next text page. Enlarged text uses fewer columns and rows and adds page pauses when needed. Menus, choice buttons, and backlog remain at their original size. The selection lasts for the current app session and resets on app restart. The native build and host layout checks passed; the new size-control behavior still needs confirmation on a Vita.
+Version 1.06 adds an L-trigger cycle: original, larger, large, largest, then original. The three larger dialogue sizes are approximately 12%, 24%, and 35% above the original. The bottom-margin notice confirms the selection; it takes effect on the next text page. Enlarged text uses fewer columns and rows and adds page pauses when needed. Menus, choice buttons, and backlog remain at their original size. The port keeps the selection between launches. The native build and host layout checks passed; the new size-control behavior still needs confirmation on a Vita.
 
 ## Troubleshooting
 

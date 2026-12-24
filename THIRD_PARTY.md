@@ -16,6 +16,7 @@ The modified runtime includes:
 - Combined SAR and NSA archive loading for the English patch.
 - Single-byte English string support and readable save/load menu prompts.
 - Checked save writes and a fallback display timestamp when clock data is invalid.
+- Display modes, touch and auto mode fixes, and safe save replacement.
 - Startup diagnostics, file checks, and persistent logging.
 - Current VitaSDK compatibility and static dependency linking.
 

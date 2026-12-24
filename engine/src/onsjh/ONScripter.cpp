@@ -24,6 +24,7 @@
  */
 
 #include "ONScripter.h"
+#include "vita_settings.h"
 #include "Utils.h"
 #include "coding2utf16.h"
 #ifdef USE_FONTCONFIG
@@ -89,8 +90,65 @@ void ONScripter::setDebugLevel(int debug) {
     debug_level = debug;
 }
 
+#if defined(PSV)
+void ONScripter::loadVitaSettings()
+{
+    FILE *fp = fopen("vita.cfg", "r", true);
+    const tsukihime::Settings s = tsukihime::readSettings(fp);
+    if (fp) fclose(fp);
+    vita_display_mode = s.display_mode;
+    dialogue_size_level = s.dialogue_size;
+}
+
+void ONScripter::saveVitaSettings()
+{
+    const tsukihime::Settings s = {vita_display_mode, dialogue_size_level};
+    FILE *fp = fopen("vita.cfg", "w", true);
+    if (!tsukihime::writeSettings(fp, s))
+        utils::printError("Cannot write vita.cfg\n");
+    if (fp) fclose(fp);
+}
+
+// Drawing, touch, cursor movement, video and screenshots all read these
+// members, so every layout change must go through this function.
+void ONScripter::applyDisplayMode()
+{
+    const tsukihime::ViewRect r = tsukihime::displayRect(
+        vita_display_mode, device_width, device_height, screen_width, screen_height);
+    screen_device_width  = r.w;
+    screen_device_height = r.h;
+    screen_device_shiftx = r.x;
+    screen_device_shifty = r.y;
+    screen_scale_ratio1 = (float)screen_width / r.w;
+    screen_scale_ratio2 = (float)screen_height / r.h;
+    scale_ratio = (float)r.h / screen_height;
+    render_view_rect.x = r.x;
+    render_view_rect.y = r.y;
+    render_view_rect.w = r.w;
+    render_view_rect.h = r.h;
+}
+
+void ONScripter::cycleDisplayMode()
+{
+    vita_display_mode = tsukihime::nextDisplayMode(vita_display_mode);
+    applyDisplayMode();
+    saveVitaSettings();
+    // Show the last frame again. The game surfaces do not change, so this is
+    // safe during effects and in every menu.
+    SDL_RenderClear(renderer);
+    SDL_RenderCopy(renderer, texture, NULL, &render_view_rect);
+    SDL_RenderPresent(renderer);
+}
+#endif
+
 void ONScripter::initSDL()
 {
+#if defined(PSV)
+    // The port reads touch events directly. Synthetic mouse events would
+    // repeat each touch and would not know the position of the picture.
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    loadVitaSettings();
+#endif
     /* ---------------------------------------- */
     /* Initialize SDL */
 
@@ -214,24 +272,6 @@ void ONScripter::initSDL()
         exit(-1);
     }
 #if defined(PSV)
-    if(fullscreen_mode)
-    {
-        screen_device_shiftx = 0;
-        screen_device_shifty = 0;
-    }
-    else
-    {
-        screen_device_shiftx = (device_width - screen_device_width)/2;
-        screen_device_shifty = (device_height - screen_device_height)/2;
-    }
-	if (screen_scale_ratio1 > screen_scale_ratio2)
-    {
-        scale_ratio =  (float)screen_device_width / screen_width;;
-    }
-	else
-    {
-        scale_ratio = (float)screen_device_height / screen_height;
-    }
     SDL_Log("## ONScripter::initSDL() touchMode=%s\n, shift(%d, %d)\n", 
         touchMode, screen_device_shiftx, screen_device_shifty);
 #endif
@@ -253,7 +293,11 @@ void ONScripter::initSDL()
 
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 
+#if defined(PSV)
+    applyDisplayMode();
+#else
     calcRenderRect();
+#endif
     texture_format = SDL_PIXELFORMAT_ARGB8888;
     SDL_RendererInfo info = {};
     if (SDL_GetRendererInfo(renderer, &info) < 0) {
@@ -836,14 +880,9 @@ void ONScripter::flush( int refresh_mode, SDL_Rect *rect, bool clear_dirty_flag,
 void ONScripter::flushDirect(SDL_Rect &rect, int refresh_mode)
 {
     // SDL_Log("## flushDirect refresh_mode=%d, rect(%d,%d,%d,%d)\n", refresh_mode, rect.x, rect.y, rect.w, rect.h );  
-    SDL_Rect dst_rect = {0, 0, 960, 544}; // not use this now
+    SDL_Rect dst_rect = {0, 0, 960, 544};
 #if defined(PSV)
-	if (!fullscreen_mode)  
-    {
-        int x =screen_device_shiftx;
-        int y =screen_device_shifty;
-		dst_rect = {x, y, screen_device_width, screen_device_height};
-	}
+    dst_rect = render_view_rect;
 #else
     --dst_rect.x; --dst_rect.y; dst_rect.w += 2; dst_rect.h += 2;
     if (AnimationInfo::doClipping(&dst_rect, &screen_rect) || (dst_rect.w == 2 && dst_rect.h == 2)) return;
@@ -1012,6 +1051,12 @@ void ONScripter::warpMouse(int x, int y) {
 }
 
 void ONScripter::setFullScreen(bool fullscreen) {
+#if defined(PSV)
+    // The display mode replaces the window state. An old envdata file can
+    // still ask for fullscreen, which used to stretch the picture.
+    (void)fullscreen;
+    return;
+#endif
     if (fullscreen != fullscreen_mode) {
 		SDL_SetWindowFullscreen(window, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 		SDL_GetWindowSize(window, &device_width, &device_height);
