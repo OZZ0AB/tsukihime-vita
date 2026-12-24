@@ -480,7 +480,12 @@ bool ONScripter::doClickEnd()
     }
     else if ( autoclick_time > 0 ){
         event_mode = WAIT_TIMER_MODE;
+#if defined(PSV)
+        event_mode |= WAIT_INPUT_MODE;
+#endif
         ret = waitEvent( autoclick_time );
+        // The press ended this wait. It must not also rush the next line.
+        skip_mode &= ~SKIP_TO_EOL;
     }
     else{
         event_mode = WAIT_TEXT_MODE | WAIT_INPUT_MODE | WAIT_TIMER_MODE;

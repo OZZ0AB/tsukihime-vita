@@ -3691,7 +3691,7 @@ int ONScripter::bltCommand()
         src_rect.x -= blt_texture_src_rect.x;
         src_rect.y -= blt_texture_src_rect.y;
 #if  defined(PSV)
-		if (fullscreen_mode) 
+		if (vita_display_mode == 2) // stretched
         {
 			dst_rect.x += 0;
 			dst_rect.y += 0;

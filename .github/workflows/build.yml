@@ -1,0 +1,53 @@
+name: Build VPK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITASDK: /home/runner/vitasdk
+      VDPM_NONINTERACTIVE: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host checks
+        run: |
+          mkdir -p build-host
+          flags="-std=c++11 -Wall -Wextra -fsanitize=address,undefined -Iengine/src/common"
+          g++ $flags diagnostics/verify_settings.cpp -o build-host/settings
+          g++ $flags diagnostics/verify_dialogue_size.cpp -o build-host/size
+          g++ $flags diagnostics/verify_word_wrap.cpp -o build-host/wrap
+          g++ $flags diagnostics/verify_save_support.cpp engine/src/common/save_support.cpp -o build-host/save
+          for check in settings size wrap save; do build-host/$check; done
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+
+      - name: Install VitaSDK
+        run: |
+          git clone --depth 1 https://github.com/vitasdk/vdpm /tmp/vdpm
+          /tmp/vdpm/bootstrap-vitasdk.sh --install-dir "$VITASDK"
+          echo "$VITASDK/bin" >> "$GITHUB_PATH"
+
+      - name: Install libraries
+        run: |
+          vdpm install sdl2 sdl2_image sdl2_mixer sdl2_ttf libvita2d libvita2d_ext \
+            luajit taihen bzip2 zlib libpng libjpeg-turbo libwebp libogg libvorbis \
+            flac mpg123 libmikmod libmodplug
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target vpk -j"$(nproc)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TsukihimeVita-vpk
+          path: build/TsukihimeVita-*.vpk
+          if-no-files-found: error

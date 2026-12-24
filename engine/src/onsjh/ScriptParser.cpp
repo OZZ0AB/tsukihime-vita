@@ -376,15 +376,55 @@ int ScriptParser::saveFileIOBuf( const char *filename, int offset, const char *s
     if (strcmp(filename, "envdata") != 0) use_save_dir = true;
     
     FILE *fp;
+#if defined(PSV)
+    // Write a new file first. A crash or a full card then leaves the old file.
+    char tmp_name[256];
+    snprintf(tmp_name, sizeof(tmp_name), "%s.tmp", filename);
+    if ( (fp = fopen( tmp_name, "wb", use_save_dir )) == NULL ) {
+#else
     if ( (fp = fopen( filename, "wb", use_save_dir )) == NULL ) {
+#endif
         utils::printError("Cannot open save output %s%s (errno=%d: %s)\n",
                           use_save_dir && save_dir ? save_dir : archive_path,
                           filename, errno, strerror(errno));
         return -1;
     }
 
-    return tsukihime::writeSavePayload(fp, file_io_buf+offset,
-                                      file_io_buf_ptr-offset, savestr);
+    int ret = tsukihime::writeSavePayload(fp, file_io_buf+offset,
+                                          file_io_buf_ptr-offset, savestr);
+#if defined(PSV)
+    const char *dir = use_save_dir && save_dir ? save_dir : archive_path;
+    char tmp_path[512], path[512], bak_path[512];
+    snprintf(path, sizeof(path), "%s%s", dir, filename);
+    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path);
+    snprintf(bak_path, sizeof(bak_path), "%s.bak", path);
+    if (ret != 0) {
+        const int error = errno;
+        sceIoRemove(tmp_path);
+        errno = error;
+        return ret;
+    }
+    // sceIoRename() does not replace an existing file.
+    SceIoStat stat = {};
+    const bool had_old = sceIoGetstat(path, &stat) >= 0;
+    if (had_old) {
+        sceIoRemove(bak_path);
+        const int moved = sceIoRename(path, bak_path);
+        if (moved < 0) {
+            utils::printError("Cannot back up %s (0x%08X)\n", path, (unsigned int)moved);
+            errno = EIO;
+            return -2;
+        }
+    }
+    const int renamed = sceIoRename(tmp_path, path);
+    if (renamed < 0) {
+        utils::printError("Cannot replace %s (0x%08X)\n", path, (unsigned int)renamed);
+        if (had_old) sceIoRename(bak_path, path);
+        errno = EIO;
+        return -2;
+    }
+#endif
+    return ret;
 }
 
 size_t ScriptParser::loadFileIOBuf( const char *filename )

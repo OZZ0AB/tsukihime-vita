@@ -28,7 +28,7 @@ cmake --build build --target vpk -j2
 Outputs:
 
 - `build/TsukihimeVita.vpk`
-- `build/TsukihimeVita-01.06.vpk`
+- `build/TsukihimeVita-01.08.vpk`
 
 The VPK contains the executable and LiveArea resources. It does not include the game script, archives, font, or music. The executable loads those from `ux0:data/tsukihime/game/` and stores saves in `ux0:data/tsukihime/save/`.
 
